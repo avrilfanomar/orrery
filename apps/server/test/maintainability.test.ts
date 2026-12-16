@@ -11,7 +11,8 @@ import { buildApp } from '../src/app.js';
 import { generateDemo } from '../src/demo.js';
 import { scrub } from '../src/dogfood/harness.js';
 import { repoRoot } from '../src/paths.js';
-import { generateDogfood } from '../src/seeds.js';
+import { generateDogfood, generateOtelDemo } from '../src/seeds.js';
+import { OTEL_SOURCE } from '../src/otel-demo.js';
 import { EventStore } from '../src/store.js';
 
 const NOW = new Date('2026-11-03T12:00:00.000Z');
@@ -107,7 +108,7 @@ describe('no hidden inputs', () => {
   async function answers(): Promise<Record<string, string>> {
     const demo = generateDemo(NOW, 7);
     const app = await buildApp({ store: storeOf(demo), clock: () => NOW });
-    const parts: Record<string, string> = { demo: JSON.stringify(demo), dogfood: JSON.stringify(generateDogfood(NOW)) };
+    const parts: Record<string, string> = { demo: JSON.stringify(demo), dogfood: JSON.stringify(generateDogfood(NOW)), otel: JSON.stringify(generateOtelDemo(NOW, new Map([[OTEL_SOURCE, { kind: 'prometheus', languages: ['promql'] }]]))) };
     for (const url of ['/api/universe', '/api/universe?asOf=2026-10-20T00:00:00Z', '/api/nodes/k-p95', '/api/changes?limit=500', '/api/sources']) parts[url] = (await app.inject(url)).body;
     parts.command = (await app.inject(post('/api/commands', { type: 'node.reprioritize', data: { id: 'k-p95', priority: 'critical', reason: 'Checking for hidden inputs' } }))).body;
     parts.reading = (await app.inject(post('/api/readings', { nodeId: 'k-p95', value: 640, source: 'test' }))).body;

@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- A sample universe on a real system: the
+  [OpenTelemetry Demo](examples/otel-demo/README.md). `ORRERY_SEED=otel-demo`
+  seeds its model, with no made-up readings. Its KPIs are bound to the demo's
+  Prometheus, which `examples/otel-demo/sources.json` configures, and its code
+  references lead into the demo's repository on GitHub.
+- `pnpm reset` loads `ORRERY_SOURCES_FILE`, because a seed may now bind metrics
+  to a configured source.
+
 ## 0.2.0 — 2026-11-18
 
 Orrery is on npm. Nothing changed in what the model, the server or the console

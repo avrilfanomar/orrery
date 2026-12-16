@@ -1,0 +1,8 @@
+[
+  {
+    "id": "opentelemetry-demo",
+    "label": "OpenTelemetry Demo",
+    "branch": "main",
+    "browse": "https://github.com/open-telemetry/opentelemetry-demo/blob/main/{path}"
+  }
+]

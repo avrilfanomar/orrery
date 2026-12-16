@@ -12,7 +12,8 @@ import { buildApp } from '../src/app.js';
 import { generateDemo } from '../src/demo.js';
 import { scrub } from '../src/dogfood/harness.js';
 import { repoRoot } from '../src/paths.js';
-import { generateDogfood } from '../src/seeds.js';
+import { generateDogfood, generateOtelDemo } from '../src/seeds.js';
+import { OTEL_SOURCE } from '../src/otel-demo.js';
 import { freePort } from '../src/dogfood/harness.js';
 import { startServer } from '../src/server.js';
 import { loadRepos, parseRepos } from '../src/repos.js';
@@ -346,8 +347,9 @@ describe('on the record', () => {
     return problems;
   }
 
-  it('says who changed what, when and why for every change in both seeded universes', () => {
-    for (const events of [generateDemo(NOW), generateDogfood(NOW)]) {
+  it('says who changed what, when and why for every change in every seeded universe', () => {
+    const otel = generateOtelDemo(NOW, new Map([[OTEL_SOURCE, { kind: 'prometheus', languages: ['promql'] }]]));
+    for (const events of [generateDemo(NOW), generateDogfood(NOW), otel]) {
       const changes = events.filter((e) => e.type !== 'reading.recorded').length;
       expect(changes).toBeLessThan(500);
       expect(untraced(events, buildChangeFeed(events, { now: NOW.toISOString(), limit: 500 }))).toEqual([]);

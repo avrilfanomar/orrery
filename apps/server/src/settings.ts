@@ -14,7 +14,7 @@ export class SettingError extends Error {
   override name = 'SettingError';
 }
 
-export const SEED_KINDS = ['demo', 'dogfood'] as const;
+export const SEED_KINDS = ['demo', 'dogfood', 'otel-demo'] as const;
 export type SeedKind = (typeof SEED_KINDS)[number];
 
 const given = (raw: string | undefined): string | undefined => raw?.trim() || undefined;

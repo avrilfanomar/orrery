@@ -9,7 +9,7 @@ import { loadRepos } from './repos.js';
 import { seedEvents } from './seeds.js';
 import type { Env, ServerSettings } from './settings.js';
 import { Collector } from './sources/collector.js';
-import { assertSafeToServe, loadSources } from './sources/config.js';
+import { assertSafeToServe, catalogOf, loadSources } from './sources/config.js';
 import { EventStore } from './store.js';
 
 /** `env` is only where the sources' tokens are looked up, by the names the sources file gives. Resolves once it listens. */
@@ -20,7 +20,14 @@ export async function startServer(cfg: ServerSettings, env: Env = process.env): 
 
   const store = EventStore.open(cfg.dataFile);
   if (store.isEmpty) {
-    store.replaceAll(seedEvents(cfg.seed, new Date()));
+    let seeded: ReturnType<typeof seedEvents>;
+    try {
+      seeded = seedEvents(cfg.seed, new Date(), catalogOf(sources));
+    } catch (err) {
+      store.close(); // a seed that refuses (one bound to a source not configured) leaves no lock behind
+      throw err;
+    }
+    store.replaceAll(seeded);
     console.log(`Seeded the ${cfg.seed} universe: ${store.all().length} events → ${cfg.dataFile}`);
   }
 

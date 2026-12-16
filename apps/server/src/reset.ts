@@ -6,9 +6,10 @@
 // in the wrong shell, or with the wrong ORRERY_DATA_FILE, can be undone.
 import { seedEvents } from './seeds.js';
 import { baseUrl, serverSettings } from './settings.js';
+import { catalogOf, loadSources } from './sources/config.js';
 import { EventStore } from './store.js';
 
-const { dataFile, host, port, seed: kind } = serverSettings(process.env);
+const { dataFile, host, port, seed: kind, sourcesFile } = serverSettings(process.env);
 const running = await fetch(`${baseUrl(host, port)}/api/health`).then(
   () => true,
   () => false,
@@ -19,7 +20,14 @@ if (running) {
 }
 
 const now = new Date();
-const events = seedEvents(kind, now);
+let events: ReturnType<typeof seedEvents>;
+try {
+  // A seed may bind its metrics to configured sources (the OTel Demo does), and `decide` checks they exist.
+  events = seedEvents(kind, now, catalogOf(loadSources(sourcesFile, process.env)));
+} catch (err) {
+  console.error((err as Error).message);
+  process.exit(1);
+}
 const keep = `${dataFile}.${now.toISOString().replace(/[:.]/g, '-')}.bak`;
 let kept: string | null;
 try {

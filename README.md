@@ -128,6 +128,20 @@ pnpm dogfood:serve         # the dogfood universe in the console on :4711
 The goals, the measurement rules, how each quality is tested and how to change
 the model are in [docs/dogfood.md](docs/dogfood.md).
 
+## A sample on a real system
+
+[examples/otel-demo](examples/otel-demo/README.md) models the
+[OpenTelemetry Demo](https://github.com/open-telemetry/opentelemetry-demo), a
+microservice telescope shop you run in Docker. It has no made-up history: its
+KPIs are bound to the demo's own Prometheus, its code references lead into the
+demo's repository, and its feature flags start real incidents to follow.
+
+```bash
+ORRERY_SEED=otel-demo ORRERY_DATA_FILE=data/otel-demo.jsonl \
+ORRERY_SOURCES_FILE=examples/otel-demo/sources.json \
+ORRERY_REPOS_FILE=examples/otel-demo/repos.json pnpm start
+```
+
 ## Linking code and everything else
 
 A node carries **references**: to a file or directory in a repository (with an
@@ -266,12 +280,12 @@ directory is used.
 | Variable | Default | Used by | What it does |
 |---|---|---|---|
 | `ORRERY_DATA_FILE` | `data/events.jsonl`; from npm, `orrery-data/events.jsonl` where the command was typed | server, `reset` | The event log |
-| `ORRERY_SEED` | `demo` | server, `reset` | What an empty log starts as: `demo` or `dogfood` |
+| `ORRERY_SEED` | `demo` | server, `reset` | What an empty log starts as: `demo`, `dogfood` or `otel-demo` (the [OpenTelemetry Demo sample](examples/otel-demo/README.md), which needs `ORRERY_SOURCES_FILE`) |
 | `PORT` | `4710` | server, `reset`, simulator, `tags` | The API port |
 | `HOST` | `127.0.0.1` | server, `reset`, simulator, `tags` | The address the API binds to |
 | `ORRERY_WEB_DIST` | `apps/web/dist`; from npm, the console inside the package | server | The built UI to serve, if present |
 | `ORRERY_INGEST_TOKEN` | unset | server, simulator | Requires `Authorization: Bearer …` on every reading, through `POST /api/readings` or a `reading.record` command |
-| `ORRERY_SOURCES_FILE` | unset | server | Metric sources to pull from (see above). Their tokens are named by `tokenEnv` |
+| `ORRERY_SOURCES_FILE` | unset | server, `reset` | Metric sources to pull from (see above). Their tokens are named by `tokenEnv` |
 | `ORRERY_REPOS_FILE` | unset | server | Repositories references lead into, each with a browse template (see above) |
 | `ORRERY_ALLOW_REMOTE` | unset | server | `1` allows a non-loopback `HOST` with sources configured |
 | `ORRERY_ALLOWED_HOSTS` | unset | server | Host names, comma-separated, a request may name besides IP addresses, `localhost` and `HOST`; `.example.org` covers every name under it |
