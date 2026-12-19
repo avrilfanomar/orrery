@@ -43,8 +43,8 @@ Grafana on <http://localhost:8080/grafana/> and the flag UI on
 - Everything reads **unknown** at first. A binding pulls only from the moment
   it takes effect, and the first readings land within about three minutes
   (`stepSeconds` 60 plus `settleSeconds` 120).
-- Without `compose.full.yaml`, *Sales per hour* and *Orders waiting for fraud
-  detection* get no answer and stay unknown. That is the honest reading.
+- Without `compose.full.yaml`, *Sales per hour (USD)* and *Orders waiting for
+  fraud detection* get no answer and stay unknown. That is the honest reading.
 - If port 8080 or 9090 is taken on your machine, map the demo's frontend proxy
   or Prometheus elsewhere (a Compose override with `ports: !override`), and
   change `url` in `sources.json` to match.
