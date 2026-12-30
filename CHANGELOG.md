@@ -4,6 +4,10 @@
 
 ### Added
 
+- `ORRERY_SEED=empty` starts a universe with nothing in it, for a project of
+  your own.
+- The [`orrery-onboard`](.agents/skills/orrery-onboard/SKILL.md) agent skill
+  brings an existing project into a universe of its own.
 - A sample universe on a real system: the
   [OpenTelemetry Demo](examples/otel-demo/README.md). `ORRERY_SEED=otel-demo`
   seeds its model, with no made-up readings. Its KPIs are bound to the demo's

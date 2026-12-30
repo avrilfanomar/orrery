@@ -142,6 +142,29 @@ ORRERY_SOURCES_FILE=examples/otel-demo/sources.json \
 ORRERY_REPOS_FILE=examples/otel-demo/repos.json pnpm start
 ```
 
+## Onboarding your own project
+
+`ORRERY_SEED=empty` starts a universe with nothing in it, on a log of its own:
+
+```bash
+ORRERY_SEED=empty ORRERY_DATA_FILE=/path/to/shop.jsonl PORT=4720 pnpm start
+```
+
+The first node has to come through the API, because the console refines
+existing nodes. The [`orrery-onboard`](.agents/skills/orrery-onboard/SKILL.md)
+skill takes a coding agent through all of it: drafting a model from the
+project's own documents, rehearsing it on a throwaway log, applying it,
+connecting its metrics and linking its code. It is in the open
+[Agent Skills](https://agentskills.io) format, in the shared `.agents/skills/`
+folder. An agent that reads that folder finds it in a clone of this
+repository: ask it to onboard a project. For one that reads its own folder,
+link the skill there. For Claude Code, from the root of the clone:
+
+```bash
+mkdir -p ~/.claude/skills
+ln -s "$PWD/.agents/skills/orrery-onboard" ~/.claude/skills/orrery-onboard
+```
+
 ## Linking code and everything else
 
 A node carries **references**: to a file or directory in a repository (with an
@@ -280,7 +303,7 @@ directory is used.
 | Variable | Default | Used by | What it does |
 |---|---|---|---|
 | `ORRERY_DATA_FILE` | `data/events.jsonl`; from npm, `orrery-data/events.jsonl` where the command was typed | server, `reset` | The event log |
-| `ORRERY_SEED` | `demo` | server, `reset` | What an empty log starts as: `demo`, `dogfood` or `otel-demo` (the [OpenTelemetry Demo sample](examples/otel-demo/README.md), which needs `ORRERY_SOURCES_FILE`) |
+| `ORRERY_SEED` | `demo` | server, `reset` | What an empty log starts as: `demo`, `dogfood`, `otel-demo` (the [OpenTelemetry Demo sample](examples/otel-demo/README.md), which needs `ORRERY_SOURCES_FILE`) or `empty` (nothing: [your own project](#onboarding-your-own-project)) |
 | `PORT` | `4710` | server, `reset`, simulator, `tags` | The API port |
 | `HOST` | `127.0.0.1` | server, `reset`, simulator, `tags` | The address the API binds to |
 | `ORRERY_WEB_DIST` | `apps/web/dist`; from npm, the console inside the package | server | The built UI to serve, if present |

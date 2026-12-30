@@ -1,0 +1,8 @@
+[
+  {
+    "id": "parcel-api",
+    "label": "Parcel API",
+    "branch": "main",
+    "browse": "https://git.example/parcel/parcel-api/blob/main/{path}"
+  }
+]

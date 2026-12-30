@@ -43,5 +43,6 @@ export function generateOtelDemo(now: Date, sources: SourceCatalog): OrreryEvent
 export function seedEvents(kind: SeedKind, now: Date, sources: SourceCatalog = new Map()): OrreryEvent[] {
   if (kind === 'dogfood') return generateDogfood(now);
   if (kind === 'otel-demo') return generateOtelDemo(now, sources);
+  if (kind === 'empty') return []; // a real project's own universe: its model arrives through the API
   return generateDemo(now);
 }

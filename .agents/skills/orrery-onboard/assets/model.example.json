@@ -1,0 +1,71 @@
+[
+  {
+    "id": "parcel-api",
+    "kind": "product",
+    "title": "Parcel API",
+    "description": "Quotes, books and tracks parcels for web shops.",
+    "priority": "critical",
+    "owner": "Shipping team",
+    "refs": [{ "kind": "doc", "target": { "repo": "parcel-api", "path": "README.md" } }]
+  },
+  {
+    "id": "g-book",
+    "kind": "goal",
+    "parentId": "parcel-api",
+    "title": "Shops can book a parcel whenever they need to",
+    "priority": "critical",
+    "dimensions": ["business", "reliable"]
+  },
+  {
+    "id": "r-book-dependable",
+    "kind": "requirement",
+    "parentId": "g-book",
+    "title": "Booking works and answers quickly",
+    "priority": "critical",
+    "dimensions": ["reliable", "efficient"],
+    "refs": [{ "kind": "code", "target": { "repo": "parcel-api", "path": "src/booking/" } }]
+  },
+  {
+    "id": "k-book-errors",
+    "kind": "kpi",
+    "parentId": "r-book-dependable",
+    "title": "Bookings that fail (5xx)",
+    "description": "Share of booking requests answered with a 5xx, over five minutes.",
+    "priority": "critical",
+    "dimensions": ["reliable"],
+    "measure": { "unit": "%", "direction": "lower", "target": 0.5, "warn": 2, "staleAfterHours": 0.5 },
+    "binding": {
+      "sourceId": "prometheus",
+      "language": "promql",
+      "query": "100 * (sum(rate(http_requests_total{route=\"/bookings\",code=~\"5..\"}[5m])) or vector(0)) / sum(rate(http_requests_total{route=\"/bookings\"}[5m]))"
+    },
+    "reason": "Target from docs/slo.md (99.5% of bookings succeed); warn is the alert threshold in ops/alerts.yml"
+  },
+  {
+    "id": "s-carrier-down",
+    "kind": "scenario",
+    "parentId": "r-book-dependable",
+    "title": "A booking survives one carrier being down",
+    "priority": "high",
+    "dimensions": ["reliable"],
+    "scenario": {
+      "stimulus": "The preferred carrier's API times out",
+      "environment": "The integration suite, in CI",
+      "response": "The parcel is booked with the next carrier"
+    },
+    "measure": { "unit": "pass/fail", "direction": "higher", "target": 1, "warn": 1, "staleAfterHours": 60 },
+    "refs": [{ "kind": "test", "target": { "repo": "parcel-api", "path": "test/carrier-fallback.test.ts" } }],
+    "reason": "The fallback is promised in ADR 7; CI runs nightly, so two missed runs and some slack is stale"
+  },
+  {
+    "id": "c-gdpr-retention",
+    "kind": "constraint",
+    "parentId": "parcel-api",
+    "title": "Recipient addresses are deleted after 90 days",
+    "description": "Not yet measured. Candidate: the count of addresses older than 90 days, from the nightly cleanup job.",
+    "priority": "high",
+    "dimensions": ["secure"],
+    "owner": "Legal",
+    "refs": [{ "kind": "doc", "target": { "url": "https://wiki.example/parcel/retention" }, "label": "Retention policy" }]
+  }
+]
