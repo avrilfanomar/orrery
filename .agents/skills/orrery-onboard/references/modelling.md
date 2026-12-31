@@ -42,7 +42,7 @@ A node that evidences two parents has one `parentId` and lists the other in
 | `description` | What it means, and how it is counted if it is measured |
 | `priority` | `critical`, `high`, `medium` (default) or `low` |
 | `dimensions` | Any of `business`, `efficient`, `flexible`, `maintainable`, `operable`, `reliable`, `safe`, `secure`, `suitable`, `usable` |
-| `owner` | A team or a role, which outlasts a person |
+| `owner` | A team or a role, which outlasts a person. A node without one shows its parent's, so set it on goals and below them only where it differs |
 | `scenario` | `stimulus`, `environment`, `response` |
 | `measure`, `binding` | See [metrics.md](metrics.md) |
 | `refs` | `{ "kind", "target", "label" }`. The target is `{ "repo", "path", "symbol" }` or `{ "url" }`. `symbol` and `label` are optional; a path ending in `/` is a directory. Kinds: `code`, `test`, `doc`, `adr`, `ticket`, `dashboard`, `runbook`, `design`, or your own. Never a line number |

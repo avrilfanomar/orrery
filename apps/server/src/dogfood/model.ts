@@ -9,8 +9,12 @@
 import { PASS_FAIL_UNIT, type CommandInput } from '@avrilfanomar/orrery-core';
 
 type CreateData = Extract<CommandInput, { type: 'node.create' }>['data'];
-export type ModelNode = Omit<CreateData, 'id' | 'binding' | 'description'> & {
+/** The areas that own nodes; docs/dogfood.md says what each looks after. */
+type Area = 'Maintainer' | 'Core' | 'Server' | 'Console' | 'Quality' | 'Operations' | 'Security';
+export type ModelNode = Omit<CreateData, 'id' | 'binding' | 'description' | 'owner'> & {
   id: string;
+  /** Every goal names its owner; below one, only a node whose owner differs, since the rest inherit (`ownerOf`). */
+  owner?: Area;
   description?: string;
   /** The probe that measures this node; required exactly when it has a measure. */
   probe?: string;
@@ -21,18 +25,17 @@ const STALE_HOURS = 8 * 24;
 const m = (unit: string, direction: 'higher' | 'lower', target: number, warn: number) => ({ unit, direction, target, warn, staleAfterHours: STALE_HOURS });
 const pass = m(PASS_FAIL_UNIT, 'higher', 1, 1);
 const zero = (unit: string) => m(unit, 'lower', 0, 0);
-const OWNER = 'Maintainer';
 
 export const DOGFOOD_MODEL: readonly ModelNode[] = [
   {
-    id: 'orrery', kind: 'product', title: 'Orrery', priority: 'critical', owner: OWNER,
+    id: 'orrery', kind: 'product', title: 'Orrery', priority: 'critical', owner: 'Maintainer',
     description: 'This repository, measured by itself. Definitions live in apps/server/src/dogfood/model.ts; readings come from `pnpm dogfood` (ADR 0003).',
     refs: [{ kind: 'code', target: { repo: 'orrery', path: 'apps/server/src/dogfood/model.ts' } }, { kind: 'code', target: { repo: 'orrery', path: 'apps/server/src/dogfood/probes.ts' } }, { kind: 'adr', target: { repo: 'orrery', path: 'docs/adr/0003-the-repository-measures-itself.adoc' } }],
   },
 
   // --- the model tells the truth ------------------------------------------
   {
-    id: 'g-truth', kind: 'goal', parentId: 'orrery', title: 'The model tells the truth', priority: 'critical', dimensions: ['reliable', 'suitable'], owner: OWNER,
+    id: 'g-truth', kind: 'goal', parentId: 'orrery', title: 'The model tells the truth', priority: 'critical', dimensions: ['reliable', 'suitable'], owner: 'Core',
     description: 'The four invariants every view rests on (CLAUDE.md 1–4, ADR 0001). If one breaks, every status above it is suspect.',
     refs: [{ kind: 'adr', target: { repo: 'orrery', path: 'docs/adr/0001-one-graph-append-only-evolution.adoc' } }, { kind: 'doc', target: { repo: 'orrery', path: 'CLAUDE.md', symbol: 'Invariants' } }],
   },
@@ -42,13 +45,13 @@ export const DOGFOOD_MODEL: readonly ModelNode[] = [
     refs: [{ kind: 'code', target: { repo: 'orrery', path: 'packages/core/src/log.ts', symbol: 'checkLogEntry' } }, { kind: 'code', target: { repo: 'orrery', path: 'apps/server/src/store.ts' } }],
   },
   {
-    id: 's-log-load', kind: 'scenario', parentId: 'c-log', title: 'A log that breaks the contract is refused on load', priority: 'critical', dimensions: ['reliable'], measure: pass,
+    id: 's-log-load', kind: 'scenario', parentId: 'c-log', title: 'A log that breaks the contract is refused on load', priority: 'critical', dimensions: ['reliable'], owner: 'Server', measure: pass,
     probe: 'log-load-refuses',
     scenario: { stimulus: 'A stored log has a gap or a repeat in its sequence numbers, or an event recorded before its predecessor', environment: 'The server opens the log at start', response: 'The store refuses to load it, naming the line, instead of serving a history it would never have written' },
     reason: 'Checks the enforcement path itself: a passing log.test.ts proves the contract is right, not that the store applies it',
   },
   {
-    id: 's-log-written', kind: 'scenario', parentId: 'c-log', title: 'The store writes only what it would load, and any cut a crash leaves can be recovered', priority: 'critical', dimensions: ['reliable'],
+    id: 's-log-written', kind: 'scenario', parentId: 'c-log', title: 'The store writes only what it would load, and any cut a crash leaves can be recovered', priority: 'critical', dimensions: ['reliable'], owner: 'Server',
     measure: pass, probe: 'suite-log-written',
     scenario: { stimulus: 'An event the contract refuses is about to be written; the log is cut at any byte; a crash left out the last line break', environment: 'The store on a real file', response: 'The write is refused and nothing changes; every cut loads what came before it or names the line to delete; the next event starts a line of its own' },
     reason: 'ADR 0008: until then the store checked only the schema, so s-log-load read 0',
@@ -63,7 +66,7 @@ export const DOGFOOD_MODEL: readonly ModelNode[] = [
     refs: [{ kind: 'code', target: { repo: 'orrery', path: 'packages/core/src/decide.ts', symbol: 'decide' } }],
   },
   {
-    id: 'k-gate-writes', kind: 'kpi', parentId: 'c-gate', title: 'Log writes outside the sanctioned call sites', priority: 'high', dimensions: ['reliable', 'maintainable'],
+    id: 'k-gate-writes', kind: 'kpi', parentId: 'c-gate', title: 'Log writes outside the sanctioned call sites', priority: 'high', dimensions: ['reliable', 'maintainable'], owner: 'Server',
     measure: zero('call sites'), probe: 'log-writes-outside-gate', reason: 'A new write path must be added to the probe’s allowlist on purpose, with a version bump and a reason. Baseline 0',
   },
   {
@@ -88,17 +91,17 @@ export const DOGFOOD_MODEL: readonly ModelNode[] = [
     scenario: { stimulus: 'A target is tightened, a unit, direction or query changes', environment: 'Unit tests', response: 'Earlier readings keep their verdict; incomparable ones read unknown, never green' },
   },
   {
-    id: 'k-tests', kind: 'kpi', parentId: 'g-truth', title: 'Automated test pass rate (core + server)', priority: 'high', dimensions: ['reliable'], measure: m('%', 'higher', 100, 95),
+    id: 'k-tests', kind: 'kpi', parentId: 'g-truth', title: 'Automated test pass rate (core + server)', priority: 'high', dimensions: ['reliable'], owner: 'Quality', measure: m('%', 'higher', 100, 95),
     probe: 'test-pass-rate', reason: 'Every failing test is a claim the code no longer keeps. Baseline 100%',
   },
 
   // --- changing it stays safe and cheap ------------------------------------
   {
-    id: 'g-change', kind: 'goal', parentId: 'orrery', title: 'Changing it stays safe and cheap', priority: 'high', dimensions: ['maintainable', 'flexible'], owner: OWNER,
+    id: 'g-change', kind: 'goal', parentId: 'orrery', title: 'Changing it stays safe and cheap', priority: 'high', dimensions: ['maintainable', 'flexible'], owner: 'Quality',
     rollup: { strategy: 'quorum', okShare: 0.75, warnShare: 0.5 }, description: 'Rolled up by quorum: healthy when three in four of its inputs are.',
   },
   {
-    id: 'c-pure', kind: 'constraint', parentId: 'g-change', title: 'packages/core stays pure', priority: 'critical', dimensions: ['flexible', 'maintainable'],
+    id: 'c-pure', kind: 'constraint', parentId: 'g-change', title: 'packages/core stays pure', priority: 'critical', dimensions: ['flexible', 'maintainable'], owner: 'Core',
     description: 'CLAUDE.md invariant 5: no Node or DOM APIs, so the UI can import the domain.',
   },
   {
@@ -121,7 +124,7 @@ export const DOGFOOD_MODEL: readonly ModelNode[] = [
     probe: 'verify-seconds', reason: 'A minute keeps verification something people run before every commit. Baseline ≈ 15 s on the maintainer’s machine',
   },
   {
-    id: 'r-coverage', kind: 'requirement', parentId: 'g-change', title: 'The domain core is thoroughly tested', priority: 'medium', dimensions: ['maintainable'],
+    id: 'r-coverage', kind: 'requirement', parentId: 'g-change', title: 'The domain core is thoroughly tested', priority: 'medium', dimensions: ['maintainable'], owner: 'Core',
     description: 'Every rule that protects the model lives in packages/core (CLAUDE.md invariant 2), so its own tests are the safety net for every change to it. Refined in ADR 0006, once @vitest/coverage-v8 was installed.',
   },
   {
@@ -131,7 +134,7 @@ export const DOGFOOD_MODEL: readonly ModelNode[] = [
 
   // --- it stays easy to read, test and update ------------------------------
   {
-    id: 'g-clear', kind: 'goal', parentId: 'orrery', title: 'Its code stays easy to read, test and update', priority: 'medium', dimensions: ['maintainable'], owner: OWNER,
+    id: 'g-clear', kind: 'goal', parentId: 'orrery', title: 'Its code stays easy to read, test and update', priority: 'medium', dimensions: ['maintainable'], owner: 'Quality',
     description:
       'ADR 0006: analysability, testability, modularity and updateability. The suite pins what must always hold — every status and refusal explains itself, nothing reads a hidden clock, every dependency is declared and locked. Static probes count what makes the code harder to follow: tangled functions, import cycles, copied blocks. A sibling of the quorum goal on change, so its warnings are not outvoted.',
   },
@@ -163,7 +166,7 @@ export const DOGFOOD_MODEL: readonly ModelNode[] = [
     reason: 'A reference to a moved file or a tag naming a removed node sends a reader nowhere. Baseline 0',
   },
   {
-    id: 'r-diagnosable', kind: 'requirement', parentId: 'g-clear', title: 'A status or a refusal leads straight to its cause', priority: 'high', dimensions: ['maintainable', 'usable'],
+    id: 'r-diagnosable', kind: 'requirement', parentId: 'g-clear', title: 'A status or a refusal leads straight to its cause', priority: 'high', dimensions: ['maintainable', 'usable'], owner: 'Core',
     description: 'Analysability and debuggability: "why is this red?" is the question the console exists to answer (ADR 0001), and a refused command must say what to fix.',
   },
   {
@@ -199,11 +202,11 @@ export const DOGFOOD_MODEL: readonly ModelNode[] = [
 
   // --- the console stays fast and frugal ----------------------------------
   {
-    id: 'g-fast', kind: 'goal', parentId: 'orrery', title: 'The console stays fast and frugal at realistic scale', priority: 'high', dimensions: ['efficient'], owner: OWNER,
+    id: 'g-fast', kind: 'goal', parentId: 'orrery', title: 'The console stays fast and frugal at realistic scale', priority: 'high', dimensions: ['efficient'], owner: 'Server',
     description:
       'ADR 0001 recomputes the projection per request and names reading volume as its revisit trigger; this goal watches that trigger. ADR 0004: the suite pins how cost scales (machine-independent), the probes measure how big it is on one machine — time behaviour, resource use and capacity, at demo scale and after a week of live signals.',
   },
-  { id: 'r-view', kind: 'requirement', parentId: 'g-fast', title: 'A full view answers within interactive time', priority: 'high', dimensions: ['efficient'] },
+  { id: 'r-view', kind: 'requirement', parentId: 'g-fast', title: 'A full view answers within interactive time', priority: 'high', dimensions: ['efficient'], owner: 'Core' },
   {
     id: 'k-view-demo', kind: 'kpi', parentId: 'r-view', title: 'Universe view at demo scale (median)', priority: 'high', dimensions: ['efficient'], measure: m('ms', 'lower', 100, 250),
     probe: 'view-ms-demo', reason: 'ADR 0001 quotes ~40 ms at ~3k events. Baseline 31 ms',
@@ -227,7 +230,7 @@ export const DOGFOOD_MODEL: readonly ModelNode[] = [
     measure: m('s', 'lower', 3, 6), probe: 'start-s-week', reason: '`pnpm dev` restarts the server on every code change. Baseline 1.6 s, most of it checking each stored line against the schema',
   },
   {
-    id: 'r-frugal', kind: 'requirement', parentId: 'g-fast', title: 'Cost grows with the log and the model, and no faster', priority: 'high', dimensions: ['efficient'],
+    id: 'r-frugal', kind: 'requirement', parentId: 'g-fast', title: 'Cost grows with the log and the model, and no faster', priority: 'high', dimensions: ['efficient'], owner: 'Core',
     description: 'Re-projecting per request is linear in the log by design (ADR 0001). A second fold per node, per day or per reading, or an answer that grows with the readings, would not be.',
   },
   {
@@ -247,11 +250,11 @@ export const DOGFOOD_MODEL: readonly ModelNode[] = [
     probe: 'universe-gzip-week', reason: 'Every open console fetches it every 5 s. Baseline 6.8 kB',
   },
   {
-    id: 's-bench', kind: 'scenario', parentId: 'g-fast', title: 'Timing benchmarks measure the same workload on every run', priority: 'high', dimensions: ['efficient', 'reliable'], measure: pass, probe: 'suite-bench-workload',
+    id: 's-bench', kind: 'scenario', parentId: 'g-fast', title: 'Timing benchmarks measure the same workload on every run', priority: 'high', dimensions: ['efficient', 'reliable'], owner: 'Quality', measure: pass, probe: 'suite-bench-workload',
     scenario: { stimulus: 'The benchmark workloads are generated twice; the demo or the simulator’s fast signals change', environment: 'Unit tests over the workloads exactly as the probes get them', response: 'Both runs give identical events, and a change in their size fails until every workload probe moves to a new version' },
     reason: 'Without it, an edit to demo.ts would silently change what every timing means (ADR 0004)',
   },
-  { id: 'r-light', kind: 'requirement', parentId: 'g-fast', title: 'The console loads light', priority: 'medium', dimensions: ['efficient', 'usable'] },
+  { id: 'r-light', kind: 'requirement', parentId: 'g-fast', title: 'The console loads light', priority: 'medium', dimensions: ['efficient', 'usable'], owner: 'Console' },
   {
     id: 'k-bundle', kind: 'kpi', parentId: 'r-light', title: 'UI JavaScript shipped (gzip)', priority: 'medium', dimensions: ['efficient'], measure: m('kB', 'lower', 110, 150),
     probe: 'ui-bundle-gzip', reason: 'Baseline 88.9 kB; the target leaves room for features, not for a second framework',
@@ -259,12 +262,12 @@ export const DOGFOOD_MODEL: readonly ModelNode[] = [
 
   // --- it bends without breaking ------------------------------------------
   {
-    id: 'g-flex', kind: 'goal', parentId: 'orrery', title: 'It adapts, connects and outlasts its own versions', priority: 'medium', dimensions: ['flexible'], owner: OWNER,
+    id: 'g-flex', kind: 'goal', parentId: 'orrery', title: 'It adapts, connects and outlasts its own versions', priority: 'medium', dimensions: ['flexible'], owner: 'Maintainer',
     description:
       'ADR 0005: flexibility is a set of promises — old logs keep loading, answers do not depend on where the server runs, the documented API is the API, settings are documented, components meet at fixed seams, and the look changes in one place. The suite pins the promises as contracts; static probes count what breaks them.',
   },
   {
-    id: 'r-history', kind: 'requirement', parentId: 'g-flex', title: 'History written today stays readable by every later version', priority: 'high', dimensions: ['flexible', 'maintainable'],
+    id: 'r-history', kind: 'requirement', parentId: 'g-flex', title: 'History written today stays readable by every later version', priority: 'high', dimensions: ['flexible', 'maintainable'], owner: 'Core',
     description: 'Longevity and evolvability: the log is the only state (ADR 0001), so a version that cannot read an old log has lost the product’s past. packages/core/src/log.ts names the frozen fixture this rests on.',
   },
   {
@@ -273,7 +276,7 @@ export const DOGFOOD_MODEL: readonly ModelNode[] = [
     reason: 'log.ts promised this fixture before it existed (ADR 0005)',
   },
   {
-    id: 'r-anywhere', kind: 'requirement', parentId: 'g-flex', title: 'It behaves the same wherever it runs, beside whatever else runs there', priority: 'medium', dimensions: ['flexible', 'operable'],
+    id: 'r-anywhere', kind: 'requirement', parentId: 'g-flex', title: 'It behaves the same wherever it runs, beside whatever else runs there', priority: 'medium', dimensions: ['flexible', 'operable'], owner: 'Server',
     description: 'Portability, co-existence and configurability: the same log gives the same answers in any time zone, two universes never touch, and every setting is documented.',
   },
   {
@@ -290,7 +293,7 @@ export const DOGFOOD_MODEL: readonly ModelNode[] = [
     measure: zero('settings'), probe: 'config-undocumented', reason: 'A setting nobody can find is not configurable. Baseline 0, after the README gained its configuration table',
   },
   {
-    id: 'r-plug', kind: 'requirement', parentId: 'g-flex', title: 'Other tools plug in through documented contracts and fixed seams', priority: 'medium', dimensions: ['flexible', 'operable'],
+    id: 'r-plug', kind: 'requirement', parentId: 'g-flex', title: 'Other tools plug in through documented contracts and fixed seams', priority: 'medium', dimensions: ['flexible', 'operable'], owner: 'Server',
     description: 'Integrability, interchangeability and replaceability: the README’s API is the API, the UI reaches the server through one module, a package is used through its entry, and only the collector talks to a source adapter (ADR 0002, decision 4). A query language or a source kind is a module: core names none, a module loads only core and the kit, and the server installs modules in one registry (ADR 0013).',
   },
   {
@@ -301,7 +304,7 @@ export const DOGFOOD_MODEL: readonly ModelNode[] = [
     id: 'k-seams', kind: 'kpi', parentId: 'r-plug', title: 'Imports and network calls that cross a component boundary', priority: 'medium', dimensions: ['flexible', 'maintainable'], measure: zero('crossings'), probe: 'seam-crossings',
     reason: 'Each crossing is a place a component can no longer be replaced on its own. Baseline 0',
   },
-  { id: 'r-theme', kind: 'requirement', parentId: 'g-flex', title: 'Its look changes in one place', priority: 'low', dimensions: ['flexible', 'usable'] },
+  { id: 'r-theme', kind: 'requirement', parentId: 'g-flex', title: 'Its look changes in one place', priority: 'low', dimensions: ['flexible', 'usable'], owner: 'Console' },
   {
     id: 'k-theme-literals', kind: 'kpi', parentId: 'r-theme', title: 'Colours outside the theme tokens', priority: 'low', dimensions: ['flexible', 'usable'], measure: m('colours', 'lower', 0, 10), probe: 'theme-literals',
     reason: 'Baseline 7: three in styles.css and four in the status icons in bits.tsx — knowingly starts in warning',
@@ -309,7 +312,7 @@ export const DOGFOOD_MODEL: readonly ModelNode[] = [
 
   // --- whoever runs it can install, watch and recover it --------------------
   {
-    id: 'g-operate', kind: 'goal', parentId: 'orrery', title: 'Whoever runs it can install, start, watch and recover it', priority: 'medium', dimensions: ['operable'], owner: OWNER,
+    id: 'g-operate', kind: 'goal', parentId: 'orrery', title: 'Whoever runs it can install, start, watch and recover it', priority: 'medium', dimensions: ['operable'], owner: 'Operations',
     description:
       'ADR 0007: installability, diagnosability, observability, recovery, auditability and licensing, from the point of view of whoever runs the server. The suite pins the promises — a bad setting or a damaged log stops it at start and says what to fix, a failure leaves a trail, a restart or a source outage heals by itself, every change says who, when and why, and the docs name commands that exist. Probes check a fresh clone, settings read past their checks, and dependency licences.',
   },
@@ -349,7 +352,7 @@ export const DOGFOOD_MODEL: readonly ModelNode[] = [
     reason: 'Until ADR 0007 an internal error was logged without its request id, and the caller got no id to quote',
   },
   {
-    id: 'r-recovers', kind: 'requirement', parentId: 'g-operate', title: 'It comes back by itself after a restart or a source outage', priority: 'medium', dimensions: ['operable', 'reliable'],
+    id: 'r-recovers', kind: 'requirement', parentId: 'g-operate', title: 'It comes back by itself after a restart or a source outage', priority: 'medium', dimensions: ['operable', 'reliable'], owner: 'Server',
     description: 'Autonomy and time to recover: the log is the only state (ADR 0001), so a restart rebuilds exactly what was there; the collector catches up on what a source missed (ADR 0002). Restart time is linked here from the efficiency goal.',
   },
   {
@@ -357,7 +360,7 @@ export const DOGFOOD_MODEL: readonly ModelNode[] = [
     scenario: { stimulus: 'The server restarted on its log; a source down for two hours, then back', environment: 'API tests with an injected clock and fetch', response: 'Every answer is byte-identical after the restart; while the source is down nothing is recorded and the node reads unknown, and once it is back every missed instant is recorded once, with the state change logged both ways' },
   },
   {
-    id: 'r-audit', kind: 'requirement', parentId: 'g-operate', title: 'Every change can be traced to who made it, when and why', priority: 'high', dimensions: ['operable', 'suitable'],
+    id: 'r-audit', kind: 'requirement', parentId: 'g-operate', title: 'Every change can be traced to who made it, when and why', priority: 'high', dimensions: ['operable', 'suitable'], owner: 'Core',
     description: 'Auditability and traceability: the log keeps an author, an instant and — for every change of meaning, place or lifecycle — a reason (ADR 0001); the change feed shows each; and what was known on a past day is answered the same way however much is written later.',
   },
   {
@@ -365,7 +368,7 @@ export const DOGFOOD_MODEL: readonly ModelNode[] = [
     scenario: { stimulus: 'Both seeded universes, every evolution command sent under a named author, and later writes including a reading backdated before an earlier day', environment: 'API tests', response: 'Every event has an author and an exact instant, every change of meaning has a reason, the feed reports each one faithfully, and the earlier day’s answers do not change' },
   },
   {
-    id: 'r-licensed', kind: 'requirement', parentId: 'g-operate', title: 'Everything it ships may be shipped under its licence', priority: 'medium', dimensions: ['operable', 'secure'],
+    id: 'r-licensed', kind: 'requirement', parentId: 'g-operate', title: 'Everything it ships may be shipped under its licence', priority: 'medium', dimensions: ['operable', 'secure'], owner: 'Maintainer',
     description: 'Legal requirements: the repository is Apache-2.0, and the server’s runtime and the UI bundle carry their dependencies with them.',
   },
   {
@@ -376,7 +379,7 @@ export const DOGFOOD_MODEL: readonly ModelNode[] = [
   // --- running it exposes nothing it shouldn't -----------------------------
   // --- what it acknowledged survives ---------------------------------------
   {
-    id: 'g-rely', kind: 'goal', parentId: 'orrery', title: 'What it acknowledges survives, and a fault stays where it happens', priority: 'high', dimensions: ['reliable'], owner: OWNER,
+    id: 'g-rely', kind: 'goal', parentId: 'orrery', title: 'What it acknowledges survives, and a fault stays where it happens', priority: 'high', dimensions: ['reliable'], owner: 'Server',
     description:
       'ADR 0008: durability, fault tolerance, fault isolation and recoverability. The suite pins what must always hold: a failed write changes nothing, one process writes a log, a fault fails one request or one binding, and a stop or a kill is followed by a clean start. The dogfood kills a real server mid-write and runs the suite in an order nobody chose. The log contract itself stays under the model telling the truth. Worst-of, so one broken promise shows.',
   },
@@ -412,7 +415,7 @@ export const DOGFOOD_MODEL: readonly ModelNode[] = [
     scenario: { stimulus: 'SIGTERM; SIGKILL', environment: 'The real server as a process', response: 'It exits 0 and releases its lock; the next start takes over the dead writer’s lock and serves every acknowledged write' },
   },
   {
-    id: 'r-faultless', kind: 'requirement', parentId: 'g-rely', title: 'Its tests give the same verdict in any order and on a busy machine', priority: 'medium', dimensions: ['reliable', 'maintainable'],
+    id: 'r-faultless', kind: 'requirement', parentId: 'g-rely', title: 'Its tests give the same verdict in any order and on a busy machine', priority: 'medium', dimensions: ['reliable', 'maintainable'], owner: 'Quality',
     description: 'Faultlessness of the safety net: a test that passes only in one order, or only on an idle machine, is a check that sometimes lies.',
   },
   {
@@ -422,7 +425,7 @@ export const DOGFOOD_MODEL: readonly ModelNode[] = [
 
   // --- no one acts on a green it hasn't earned (ADR 0009) -------------------
   {
-    id: 'g-harmless', kind: 'goal', parentId: 'orrery', title: 'No one acts on a green it hasn’t earned, and nothing it does destroys the record', priority: 'high', dimensions: ['safe'], owner: OWNER,
+    id: 'g-harmless', kind: 'goal', parentId: 'orrery', title: 'No one acts on a green it hasn’t earned, and nothing it does destroys the record', priority: 'high', dimensions: ['safe'], owner: 'Core',
     description:
       'ADR 0009: fail safe, hazard warning, safe integration and provability. People decide on what the console shows, so the harm is a green nobody earned, a picture that stopped updating, a made-up reading taken for a real one, or a log a reset wiped. The suite proves the rollup rules over every input and pins the reset and the simulator; the browser smoke test stops the API; the dogfood breaks the core on purpose and counts what no test catches. Worst-of, so one hazard shows.',
   },
@@ -439,15 +442,15 @@ export const DOGFOOD_MODEL: readonly ModelNode[] = [
     reason: 'Baseline 0 of 15. Before ADR 0009 added two tests, no test caught a cycle reading green or a past moment judged by a later reading',
   },
   {
-    id: 'r-not-live', kind: 'requirement', parentId: 'g-harmless', title: 'A console that has stopped updating says so', priority: 'high', dimensions: ['safe', 'usable'],
+    id: 'r-not-live', kind: 'requirement', parentId: 'g-harmless', title: 'A console that has stopped updating says so', priority: 'high', dimensions: ['safe', 'usable'], owner: 'Console',
     description: 'Hazard warning. Kept data looks exactly like fresh data, so the console warns once a refresh fails or hangs. The browser smoke test is linked here.',
   },
-  { id: 'r-record-kept', kind: 'requirement', parentId: 'g-harmless', title: 'Nothing it does destroys the record', priority: 'critical', dimensions: ['safe', 'reliable'] },
+  { id: 'r-record-kept', kind: 'requirement', parentId: 'g-harmless', title: 'Nothing it does destroys the record', priority: 'critical', dimensions: ['safe', 'reliable'], owner: 'Server' },
   {
     id: 's-reset-keeps', kind: 'scenario', parentId: 'r-record-kept', title: 'A reset keeps the log it replaced', priority: 'critical', dimensions: ['safe'], measure: pass, probe: 'suite-reset-keeps',
     scenario: { stimulus: '`pnpm reset` on a log that holds events', environment: 'The real reset script on a temp log', response: 'The old log stays beside the new one byte for byte, named for the moment, and the message says how to undo; a kept log is never written over' },
   },
-  { id: 'r-no-fabrication', kind: 'requirement', parentId: 'g-harmless', title: 'Made-up readings never pass for real ones', priority: 'high', dimensions: ['safe'] },
+  { id: 'r-no-fabrication', kind: 'requirement', parentId: 'g-harmless', title: 'Made-up readings never pass for real ones', priority: 'high', dimensions: ['safe'], owner: 'Server' },
   {
     id: 's-sim-demo-only', kind: 'scenario', parentId: 'r-no-fabrication', title: 'The simulator feeds only the demo', priority: 'high', dimensions: ['safe'], measure: pass, probe: 'suite-sim-demo-only',
     scenario: { stimulus: 'The simulator started against a universe that shares the demo’s ids but is not the demo', environment: 'The real simulator against an in-process server', response: 'It says why and writes nothing, and stays up so `pnpm dev` keeps running' },
@@ -455,7 +458,7 @@ export const DOGFOOD_MODEL: readonly ModelNode[] = [
 
   // --- running it exposes nothing it shouldn't (ADR 0002, ADR 0010) ----------
   {
-    id: 'g-safe', kind: 'goal', parentId: 'orrery', title: 'Running it exposes nothing it shouldn’t', priority: 'high', dimensions: ['secure'], owner: OWNER,
+    id: 'g-safe', kind: 'goal', parentId: 'orrery', title: 'Running it exposes nothing it shouldn’t', priority: 'high', dimensions: ['secure'], owner: 'Security',
     description:
       'ADR 0002 and ADR 0010. Commands carry no credentials, so what is left to guard is this: no web page can act through the operator’s browser; a reading needs the ingest token when one is set; no secret leaves the server or enters the history; a request sized to the body limit costs no more to refuse than a small one; every refusal leaves a trace; and no dependency carries a known high advisory. Identity stays a stub, so this reads unknown until commands know who is asking.',
   },
@@ -512,7 +515,7 @@ export const DOGFOOD_MODEL: readonly ModelNode[] = [
 
   // --- everyone can read, operate and follow it (ADR 0011) -------------------
   {
-    id: 'g-usable', kind: 'goal', parentId: 'orrery', title: 'Everyone can read, operate and follow it end to end', priority: 'medium', dimensions: ['usable'], owner: OWNER,
+    id: 'g-usable', kind: 'goal', parentId: 'orrery', title: 'Everyone can read, operate and follow it end to end', priority: 'medium', dimensions: ['usable'], owner: 'Console',
     rollup: { strategy: 'weighted', okAt: 0.9, warnAt: 0.6 },
     description: 'ADR 0011. Rolled up by priority-weighted score: the console meets WCAG 2.2 AA wherever a scan can tell, in both schemes; the evolution loop works in a real browser; and the docs lead somewhere.',
   },
@@ -533,17 +536,17 @@ export const DOGFOOD_MODEL: readonly ModelNode[] = [
     scenario: { stimulus: 'Refine a stub into a KPI, record a reading, revise its target with and without a reason; then the API refuses, recovers and hangs', environment: 'Headless Chromium against a throwaway demo server running the fresh build', response: 'Each step lands, the reason is enforced, the change heads the feed, no console errors; the console says it is not live while the API fails or hangs, and live again once it answers' },
   },
   {
-    id: 'k-links', kind: 'kpi', parentId: 'g-usable', title: 'Broken relative links in Markdown docs', priority: 'low', dimensions: ['usable'], measure: zero('links'), probe: 'doc-links',
+    id: 'k-links', kind: 'kpi', parentId: 'g-usable', title: 'Broken relative links in Markdown docs', priority: 'low', dimensions: ['usable'], owner: 'Quality', measure: zero('links'), probe: 'doc-links',
     reason: 'Baseline 0',
   },
 
   // --- it does what the README says it does (ADR 0012) -----------------------
   {
-    id: 'g-fit', kind: 'goal', parentId: 'orrery', title: 'It does what the README says it does', priority: 'high', dimensions: ['suitable'], owner: OWNER,
+    id: 'g-fit', kind: 'goal', parentId: 'orrery', title: 'It does what the README says it does', priority: 'high', dimensions: ['suitable'], owner: 'Maintainer',
     description: 'ADR 0012. Each need in the README’s “The idea” table is met, and breaking the code that meets it turns a test red. The tour tells the story the demo shows.',
   },
   {
-    id: 'r-claims', kind: 'requirement', parentId: 'g-fit', title: 'Breaking any claim in “The idea” turns a test red', priority: 'high', dimensions: ['suitable'],
+    id: 'r-claims', kind: 'requirement', parentId: 'g-fit', title: 'Breaking any claim in “The idea” turns a test red', priority: 'high', dimensions: ['suitable'], owner: 'Core',
     description: 'ADR 0012, F1 and F2. Five breaks of a written claim got past the core’s tests, four of them past the whole suite, and the backlog and the breadcrumb the console shows were computed in the UI, where no test reached them.',
   },
   {

@@ -12,6 +12,7 @@ import {
   describeRollup,
   formatThreshold,
   formatValue,
+  ownerOf,
   signalPath,
   type Binding,
   type Evaluation,
@@ -63,6 +64,18 @@ function useSourceView(id: string, binding: Binding | null, live: boolean, event
     pullStatus: data.bindings.find((b) => b.nodeId === id && b.sourceId === binding.sourceId) ?? null,
     language,
   };
+}
+
+/** Who answers for the node, and where that is inherited from when the node doesn't say. */
+function Owner({ view, id }: { view: UniverseView; id: string }) {
+  const found = ownerOf(view, id);
+  if (!found) return <>—</>;
+  return (
+    <>
+      {found.owner}
+      {found.from && <span className="muted"> · from “{found.from.title}”</span>}
+    </>
+  );
 }
 
 export function Focus({ view, id, asOf, onFocus, onAction, repos, onTarget }: Props) {
@@ -159,7 +172,9 @@ export function Focus({ view, id, asOf, onFocus, onAction, repos, onTarget }: Pr
           </div>
           <div>
             <dt>Owner</dt>
-            <dd>{node.owner ?? '—'}</dd>
+            <dd>
+              <Owner view={view} id={id} />
+            </dd>
           </div>
           {dashboard && !spec && (
             <div>

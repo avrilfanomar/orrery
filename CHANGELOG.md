@@ -15,6 +15,9 @@
   references lead into the demo's repository on GitHub.
 - `pnpm reset` loads `ORRERY_SOURCES_FILE`, because a seed may now bind metrics
   to a configured source.
+- A node without an owner shows the nearest one above it, and says which node
+  it comes from. Links don't pass ownership on. `ownerOf` in the core library
+  works it out from a view; the API's `owner` is still only what the node says.
 
 ## 0.2.0 — 2026-11-18
 

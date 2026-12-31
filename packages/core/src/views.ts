@@ -90,6 +90,19 @@ export function breadcrumbTo(view: UniverseView, id: string): NodeView[] {
   return out;
 }
 
+/**
+ * Who answers for a node: its own owner, else the nearest one above it. Like
+ * the breadcrumb, this follows primary parents only, because a link says what
+ * a node also evidences, not whose it is. `from` is the node the owner is
+ * inherited from, or null when it is the node's own.
+ */
+export function ownerOf(view: UniverseView, id: string): { owner: string; from: NodeView | null } | null {
+  const own = view.nodes[id]?.owner;
+  if (own) return { owner: own, from: null };
+  const from = breadcrumbTo(view, id).reverse().find((n) => n.owner);
+  return from ? { owner: from.owner!, from } : null;
+}
+
 // ---------------------------------------------------------------------------
 // Traceability (ADR 0014): every connection of a node, one step away.
 // ---------------------------------------------------------------------------

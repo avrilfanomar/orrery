@@ -90,6 +90,10 @@ beneath it.
 | [[sh-contributor]]Contributor | — | Changes the code, by hand or as a coding agent. Wants the invariants stated in one place and enforced by tests.
 |===
 
+The dogfood model names an area as the owner of each goal (Core, Server,
+Security and so on, listed in `docs/dogfood.md`). The Maintainer holds all of
+those areas today, so the links here name the Maintainer.
+
 [.links]
 |===
 |Source |owned-by

@@ -73,7 +73,7 @@ export function RefineForm({ node, session }: FormProps) {
       {kind === 'scenario' && <ScenarioFields value={scenario} onChange={setScenario} />}
       {measured && <MeasureFields value={measure} onChange={setMeasure} />}
       {!measured && <RollupFields value={rollup} onChange={setRollup} />}
-      <Field label="Owner (optional)">
+      <Field label="Owner (optional)" hint="Leave empty to take the owner of the node above.">
         <input value={owner} onChange={(e) => setOwner(e.target.value)} maxLength={80} />
       </Field>
       <ReasonField value={reason} onChange={setReason} required={false} />
@@ -102,7 +102,7 @@ export function EditForm({ node, session }: FormProps) {
       <Field label="Description">
         <textarea rows={3} value={description} onChange={(e) => setDescription(e.target.value)} />
       </Field>
-      <Field label="Owner">
+      <Field label="Owner" hint="Leave empty to take the owner of the node above.">
         <input value={owner} onChange={(e) => setOwner(e.target.value)} maxLength={80} />
       </Field>
       <DimensionPicker value={dimensions} onChange={setDimensions} />

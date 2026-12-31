@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { buildUniverseView, evaluateUniverse, PASS_FAIL_UNIT, project, type OrreryEvent } from '@avrilfanomar/orrery-core';
+import { buildUniverseView, evaluateUniverse, ownerOf, PASS_FAIL_UNIT, project, type OrreryEvent } from '@avrilfanomar/orrery-core';
 import { buildApp } from '../src/app.js';
 import { parseVitestJson, type GitSnapshot } from '../src/dogfood/collectors.js';
 import { crossingsIn, WORKSPACE_PACKAGES } from '../src/dogfood/flexibility.js';
@@ -75,6 +75,18 @@ describe('the dogfood model and its probes', () => {
     expect(ev.get('k-core-coverage')!.status).toBe('unknown'); // defined, not yet measured
     expect(ev.get('orrery')!.status).toBe('unknown'); // nothing measured yet is never green
     expect(u.nodes.get('k-start-week')!.links).toEqual(['r-recovers']); // restart time evidences recovery too
+  });
+
+  it('names an owner on every goal, and below one only where it differs from what the node would inherit', () => {
+    const parent = new Map(DOGFOOD_MODEL.map((n) => [n.id, DOGFOOD_MODEL.find((p) => p.id === n.parentId)]));
+    const inherited = (n: ModelNode): string | undefined => {
+      const above = parent.get(n.id);
+      return above && (above.owner ?? inherited(above));
+    };
+    expect(DOGFOOD_MODEL.filter((n) => (n.kind === 'product' || n.kind === 'goal') && !n.owner).map((n) => n.id)).toEqual([]);
+    expect(DOGFOOD_MODEL.filter((n) => n.kind !== 'goal' && n.owner && n.owner === inherited(n)).map((n) => n.id)).toEqual([]);
+    const view = buildUniverseView(generateDogfood(NOW), { now: NOW.toISOString() });
+    expect(Object.keys(view.nodes).filter((id) => !ownerOf(view, id))).toEqual([]);
   });
 
   it('keeps every false-green break applicable to the code, so a refactor cannot retire one quietly', () => {

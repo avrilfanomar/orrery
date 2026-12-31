@@ -4,7 +4,7 @@
 // (CLAIM_MUTANTS in apps/server/src/dogfood/suitability.ts) and checks each
 // still turns a test red.
 import { describe, expect, it } from 'vitest';
-import { backlogBelow, breadcrumbTo, ancestorDirectories, buildUniverseView, countsToward, describeTarget, evaluateUniverse, metricsBelow, readingSeries, referenceHref, referencedBy, referencesBelow, referencesOn, searchUniverse, signalPath, splitReferences, type UniverseView } from '../src/index.js';
+import { backlogBelow, breadcrumbTo, ancestorDirectories, buildUniverseView, countsToward, describeTarget, evaluateUniverse, metricsBelow, ownerOf, readingSeries, referenceHref, referencedBy, referencesBelow, referencesOn, searchUniverse, signalPath, splitReferences, type UniverseView } from '../src/index.js';
 import { makeLog, msLower } from './helpers.js';
 
 const kpi = (id: string, parentId: string, staleAfterHours = 24) => ({ type: 'node.create' as const, data: { id, kind: 'kpi' as const, title: id, parentId, measure: msLower(500, 700, staleAfterHours) } });
@@ -127,6 +127,46 @@ describe('the breadcrumb climbs back to the top', () => {
     const view = buildUniverseView(log.events, { now: log.now() });
     expect(breadcrumbTo(view, 'k').map((n) => n.id)).toEqual(['p', 'g', 'r']);
     expect(breadcrumbTo(view, 'p')).toEqual([]);
+  });
+});
+
+describe('every node leads to its owner', () => {
+  /** A product nobody owns, over two owned goals; `k` counts toward both and lives under the first. */
+  function ownedUniverse() {
+    const log = makeLog('2026-04-01T00:00:00.000Z');
+    log.run({ type: 'node.create', data: { id: 'p', kind: 'product', title: 'P' } });
+    log.run({ type: 'node.create', data: { id: 'g', kind: 'goal', title: 'G', parentId: 'p', owner: 'Shop' } });
+    log.run({ type: 'node.create', data: { id: 'g2', kind: 'goal', title: 'G2', parentId: 'p', owner: 'SRE' } });
+    log.run({ type: 'node.create', data: { id: 'r', kind: 'requirement', title: 'R', parentId: 'g' } });
+    log.run({ type: 'node.create', data: { id: 'k', kind: 'kpi', title: 'K', parentId: 'r', links: ['g2'], measure: msLower(500, 700) } });
+    const owner = (id: string) => {
+      const o = ownerOf(buildUniverseView(log.events, { now: log.now() }), id);
+      return o && [o.owner, o.from?.id ?? null];
+    };
+    return { log, owner };
+  }
+
+  it('takes its own owner first, then the nearest above it, never one through a link', () => {
+    const { log, owner } = ownedUniverse();
+    expect(owner('g')).toEqual(['Shop', null]);
+    expect(owner('k')).toEqual(['Shop', 'g']);
+    log.run({ type: 'node.edit', data: { id: 'r', owner: 'Checkout' } });
+    expect(owner('k')).toEqual(['Checkout', 'r']);
+    log.run({ type: 'node.edit', data: { id: 'k', owner: 'Data' } });
+    expect(owner('k')).toEqual(['Data', null]);
+  });
+
+  it('names nobody when no one above is named, and reads an empty owner as none', () => {
+    const { log, owner } = ownedUniverse();
+    expect(owner('p')).toBeNull();
+    log.run({ type: 'node.edit', data: { id: 'g', owner: '' } });
+    expect(owner('k')).toBeNull();
+  });
+
+  it('changes with a move, unless the node names its own', () => {
+    const { log, owner } = ownedUniverse();
+    log.run({ type: 'node.move', data: { id: 'r', parentId: 'g2', reason: 'SRE runs this now' } });
+    expect(owner('k')).toEqual(['SRE', 'g2']);
   });
 });
 

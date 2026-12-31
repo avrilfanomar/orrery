@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildUniverseView, evaluateUniverse, project, referencedBy, signalPath, type UniverseView } from '@avrilfanomar/orrery-core';
+import { buildUniverseView, evaluateUniverse, ownerOf, project, referencedBy, signalPath, type UniverseView } from '@avrilfanomar/orrery-core';
 import { buildApp } from '../src/app.js';
 import { generateDemo } from '../src/demo.js';
 import { EventStore } from '../src/store.js';
@@ -53,6 +53,16 @@ describe('the demo universe', () => {
     const urls = Object.values(view.nodes).flatMap((n) => n.refs.flatMap((r) => ('url' in r.target ? [r.target.url] : [])));
     expect(urls.length).toBeGreaterThan(3);
     for (const u of urls) expect(u).toMatch(/^https:\/\/[a-z]+\.larch\.example\//);
+  });
+
+  it('gives every node an owner, and hands load testing to SRE when it moves', () => {
+    const events = generateDemo(NOW);
+    const at = (daysAgo: number) => buildUniverseView(events, { now: NOW.toISOString(), asOf: new Date(NOW.getTime() - daysAgo * DAY).toISOString() });
+    const live = at(0);
+    expect(Object.keys(live.nodes).filter((id) => !ownerOf(live, id))).toEqual([]);
+    expect(ownerOf(at(4), 's-flash-sale')).toMatchObject({ owner: 'Web platform team', from: { id: 'r-instant' } });
+    expect(ownerOf(live, 's-flash-sale')).toMatchObject({ owner: 'SRE', from: { id: 'g-open' } });
+    expect(ownerOf(live, 'k-aov')).toEqual({ owner: 'Product', from: null }); // under a goal Finance owns
   });
 });
 

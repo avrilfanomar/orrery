@@ -16,22 +16,41 @@ measures a subset.
 
 ## The eleven goals
 
-| Goal | What it covers |
-|---|---|
-| *The model tells the truth* | the CLAUDE.md invariants: the log contract on load, writes only through `decide`, unknown never green, readings judged by the definition in force |
-| *Changing it stays safe and cheap* | core purity, type errors, module size, verification time, the core's test coverage |
-| *Its code stays easy to read, test and update* | complex functions, import cycles, copied blocks, hidden clocks, dependencies a major behind, references and tags that point at nothing; and, pinned by the suite, statuses and refusals that explain themselves, answers that ignore the system clock, dependencies declared and locked |
-| *The console stays fast and frugal at realistic scale* | after a week of live signals: view, write and restart time, heap and response size; the UI bundle; and, pinned by the suite, how cost scales, the batch limit and a fixed benchmark workload |
-| *It adapts, connects and outlasts its own versions* | frozen logs that must keep loading, the same answers in any time zone, two universes side by side, the README's API and settings as contracts, component seams, theme tokens |
-| *Whoever runs it can install, start, watch and recover it* | a fresh clone that installs, builds and serves, settings read only where they are checked, licences of what it ships; and, pinned by the suite, startup refusals that name what to fix, health and failures an operator can see, recovery after a restart or a source outage, an audit trail, docs that name real commands |
-| *What it acknowledges survives, and a fault stays where it happens* | acknowledged readings lost when a real server is killed mid-write, tests that fail only in a shuffled order; and, pinned by the suite, a failed write that changes nothing, one writer per log, faults that fail one request or one binding, a clean stop and a start after a kill |
-| *No one acts on a green it hasn't earned, and nothing it does destroys the record* | breaks of the core that would show a green nobody earned and that no test catches; the console saying when it has stopped being live; and, pinned by the suite, rollup rules checked over every input, a reset that keeps the log it replaced, a simulator that feeds only the demo |
-| *Running it exposes nothing it shouldn't* | dependency advisories, anything shaped like a credential in the git history; and, pinned by the suite, source and pull guards, no source token leaving the server, no web page acting through the operator's browser, the ingest token on every route a reading takes, refusals that leave a trace, oversized requests refused at their limit |
-| *Everyone can read, operate and follow it end to end* | accessibility checks in a real browser, in both schemes, the browser smoke test against the real server, doc links; and, pinned by the suite, text that reads at 4.5:1 on every surface |
-| *It does what the README says it does* | breaks of the core that would leave a need in *The idea* unmet and that no test catches; and, pinned by the suite, the backlog, the breadcrumb, the ribbon, the past, the reasons and the signal as described there, and the demo story |
+| Goal | Owner | What it covers |
+|---|---|---|
+| *The model tells the truth* | Core | the CLAUDE.md invariants: the log contract on load, writes only through `decide`, unknown never green, readings judged by the definition in force |
+| *Changing it stays safe and cheap* | Quality | core purity, type errors, module size, verification time, the core's test coverage |
+| *Its code stays easy to read, test and update* | Quality | complex functions, import cycles, copied blocks, hidden clocks, dependencies a major behind, references and tags that point at nothing; and, pinned by the suite, statuses and refusals that explain themselves, answers that ignore the system clock, dependencies declared and locked |
+| *The console stays fast and frugal at realistic scale* | Server | after a week of live signals: view, write and restart time, heap and response size; the UI bundle; and, pinned by the suite, how cost scales, the batch limit and a fixed benchmark workload |
+| *It adapts, connects and outlasts its own versions* | Maintainer | frozen logs that must keep loading, the same answers in any time zone, two universes side by side, the README's API and settings as contracts, component seams, theme tokens |
+| *Whoever runs it can install, start, watch and recover it* | Operations | a fresh clone that installs, builds and serves, settings read only where they are checked, licences of what it ships; and, pinned by the suite, startup refusals that name what to fix, health and failures an operator can see, recovery after a restart or a source outage, an audit trail, docs that name real commands |
+| *What it acknowledges survives, and a fault stays where it happens* | Server | acknowledged readings lost when a real server is killed mid-write, tests that fail only in a shuffled order; and, pinned by the suite, a failed write that changes nothing, one writer per log, faults that fail one request or one binding, a clean stop and a start after a kill |
+| *No one acts on a green it hasn't earned, and nothing it does destroys the record* | Core | breaks of the core that would show a green nobody earned and that no test catches; the console saying when it has stopped being live; and, pinned by the suite, rollup rules checked over every input, a reset that keeps the log it replaced, a simulator that feeds only the demo |
+| *Running it exposes nothing it shouldn't* | Security | dependency advisories, anything shaped like a credential in the git history; and, pinned by the suite, source and pull guards, no source token leaving the server, no web page acting through the operator's browser, the ingest token on every route a reading takes, refusals that leave a trace, oversized requests refused at their limit |
+| *Everyone can read, operate and follow it end to end* | Console | accessibility checks in a real browser, in both schemes, the browser smoke test against the real server, doc links; and, pinned by the suite, text that reads at 4.5:1 on every surface |
+| *It does what the README says it does* | Maintainer | breaks of the core that would leave a need in *The idea* unmet and that no test catches; and, pinned by the suite, the backlog, the breadcrumb, the ribbon, the past, the reasons and the signal as described there, and the demo story |
 
 One stub, identity, stays *unknown* until there is something to measure. It
 keeps the top level from reading green until it is refined.
+
+## Who owns what
+
+Every goal names an owner. Below a goal, a node names one only where it differs
+from the parent's, and the console shows the inherited one. The owner of a KPI
+or a scenario fixes it when it goes red. The owner of anything above those
+answers for the outcome and its target, even where others fix the parts.
+
+| Owner | Looks after |
+|---|---|
+| Maintainer | scope, the README's promises, licensing, goals that span areas |
+| Core | `packages/core`: the log contract, `decide`, evaluation, views |
+| Server | `apps/server`: the API, the store, the collector, the simulator; the source modules and their kit |
+| Console | `apps/web`: its look, accessibility, bundle and live view |
+| Quality | tests, types, code structure, the age of dependencies, benchmarks, doc links |
+| Operations | installing, settings, startup checks, health and error logs |
+| Security | `guard.ts`, tokens, secrets, input limits, advisories |
+
+These are areas of work, not people. One maintainer holds them all today.
 
 ## How a measurement is kept consistent
 
